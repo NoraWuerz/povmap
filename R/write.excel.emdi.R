@@ -31,13 +31,15 @@
 #' to different sheets in the Excel file. In \code{write.ods} \code{TRUE} will
 #' result in different files for point estimates and their precisions.
 #' Defaults to \code{FALSE}.
+#' @param model logical if \code{TRUE}, the estimation model is exported.
+#' #' Defaults to \code{FALSE}.
 #' @return An Excel file is created in your working directory, or at the given
 #' path. Alternatively multiple ODS files are created at the given path.
 #' @details These functions create an Excel file via the package
-#' \pkg{\link{openxlsx}} and ODS files via the package
+#' \pkg{openxlsx} and ODS files via the package
 #' \pkg{readODS}.
 #' Both packages require a zip application to be available to \R. If this is not
-#' the case the authors of \pkg{\link{openxlsx}} suggest the first of the
+#' the case the authors of \pkg{openxlsx} suggest the first of the
 #' following two ways.
 #' \itemize{
 #' \item Install Rtools from: http://cran.r-project.org/bin/windows/Rtools/ and
@@ -48,10 +50,15 @@
 #' }
 #' To check if a zip application is available they recommend the command
 #' \code{shell("zip")}.
-#' @seealso \code{\link{direct}}, \code{\link{emdiObject}}, \code{\link{ebp}},
-#' \code{\link{fh}}
+#' @seealso
+#' \code{\link{direct}},
+#' \code{\link{emdiObject}},
+#' \code{\link{ebp}},
+#' \code{\link{fh}},
+#' \pkg{openxlsx} (for Excel export).
 #' @examples
-#' \dontrun{
+#'
+#' \donttest{
 #' # Loading data - population and sample data
 #' data("eusilcA_pop")
 #' data("eusilcA_smp")
@@ -78,22 +85,14 @@
 #'
 #' # Example 1: Export estimates for all indicators and uncertainty measures
 #' # and diagnostics to Excel
-#' write.excel(emdi_model,
-#'   file = "excel_output_all.xlsx", indicator = "all",
-#'   MSE = TRUE, CV = TRUE
-#' )
+#' write.excel(emdi_model, indicator = "all",  MSE = TRUE, CV = TRUE)
 #'
 #' # Example 2: Single Excel sheets for point, MSE and CV estimates
-#' write.excel(emdi_model,
-#'   file = "excel_output_all_split.xlsx",
-#'   indicator = "all", MSE = TRUE, CV = TRUE, split = TRUE
-#' )
+#' write.excel(emdi_model, indicator = "all", MSE = TRUE, CV = TRUE,
+#'             split = TRUE)
 #'
-#' # Example 3: Same as example 1 but for an ODS output
-#' write.ods(emdi_model,
-#'   file = "ods_output_all.ods", indicator = "all",
-#'   MSE = TRUE, CV = TRUE
-#' )
+#' # Example 3: Same as example 1 but for an ODS output, skipped due to lack of zip app
+#' # write.ods(emdi_model, indicator = "all", MSE = TRUE, CV = TRUE)
 #' }
 #'
 #' @export
@@ -102,11 +101,18 @@
 #' @importFrom openxlsx addStyle writeDataTable setColWidths
 #'
 write.excel <- function(object,
-                        file = "excel_output.xlsx",
+                        file = NULL,
                         indicator = "all",
                         MSE = FALSE,
                         CV = FALSE,
-                        split = FALSE) {
+                        split = FALSE,
+                        model = FALSE) {
+
+
+  if (is.null(file) == TRUE) {
+    file <- file.path(tempdir(), "excel_output.xlsx")
+  }
+
   writeexcel_check(
     object = object,
     file = file,
@@ -170,7 +176,15 @@ write.excel <- function(object,
       )
     }
   }
+
+    if (model) {
+      wb <- add_model(object=object,
+      wb=wb
+      )
+    }
+
   saveWorkbook(wb, file, overwrite = TRUE)
+
 }
 
 add_summary_ebp <- function(object, wb, headlines_cs) {
@@ -703,3 +717,33 @@ add_estims <- function(object, indicator, wb, headlines_cs, MSE, CV) {
   )
   return(wb)
 }
+
+add_model <- function(object,  wb) {
+
+  model <- ebp_reportcoef_table(object,decimals=3)
+  addWorksheet(wb, sheetName = "Model", gridLines = FALSE)
+  headlines_cs <- createStyle(
+    fontColour = "#ffffff",
+    halign = "center",
+    valign = "center",
+    fgFill = NULL,
+    textDecoration = "Bold",
+    border = "Bottom",
+    borderStyle = "medium"
+  )
+
+  writeDataTable(
+    x = model,
+    sheet = "Model",
+    wb = wb,
+    startRow = 1,
+    startCol = 1,
+    rowNames = FALSE,
+    headerStyle = headlines_cs,
+    tableStyle = "TableStyleMedium2",
+    withFilter = FALSE
+  )
+  return(wb)
+}
+
+
